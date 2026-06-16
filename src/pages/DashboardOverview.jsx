@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
+import { useSupabaseData } from '../hooks/useSupabaseData';
 import {
     DollarSign,
     ShoppingBag,
@@ -69,6 +70,9 @@ const StatCard = ({ title, value, change, isUp, icon: Icon, color }) => (
 
 const DashboardOverview = () => {
     const navigate = useNavigate();
+    const { data: orders } = useSupabaseData('orders');
+    const { data: inventory } = useSupabaseData('inventory');
+    
     const [stats, setStats] = useState({
         revenue: 0,
         orders: 0,
@@ -77,17 +81,14 @@ const DashboardOverview = () => {
         chartData: []
     });
 
-    const loadStats = () => {
-        const orders = JSON.parse(localStorage.getItem('fastfood_orders') || '[]');
-
+    useEffect(() => {
         const completed = orders.filter(o => o.status === 'completed');
         const allOrders = orders;
 
-        const totalRevenue = completed.reduce((sum, o) => sum + (o.total || 0), 0);
+        const totalRevenue = completed.reduce((sum, o) => sum + (Number(o.total) || 0), 0);
         const totalOrders = allOrders.length;
         const avgCheck = completed.length > 0 ? Math.round(totalRevenue / completed.length) : 0;
 
-        // Build hourly chart data from today's orders
         const today = new Date();
         const todayStr = today.toDateString();
         const hoursMap = {};
@@ -95,12 +96,12 @@ const DashboardOverview = () => {
             hoursMap[h] = 0;
         }
         allOrders.forEach(o => {
-            const d = new Date(o.timestamp);
+            const d = new Date(o.created_at || o.timestamp || Date.now());
             if (d.toDateString() === todayStr) {
                 const h = d.getHours();
                 const slot = Math.floor(h / 2) * 2;
                 if (slot >= 8 && slot <= 22) {
-                    hoursMap[slot] = (hoursMap[slot] || 0) + (o.total || 0);
+                    hoursMap[slot] = (hoursMap[slot] || 0) + (Number(o.total) || 0);
                 }
             }
         });
@@ -112,23 +113,11 @@ const DashboardOverview = () => {
         setStats({
             revenue: totalRevenue,
             orders: totalOrders,
-            customers: totalOrders,  // 1 buyurtma = 1 mijoz (taxminiy)
+            customers: totalOrders,
             avgCheck,
             chartData
         });
-    };
-
-    useEffect(() => {
-        loadStats();
-        // Same-tab real-time (OrderEntry, OrdersBoard dispatch this)
-        window.addEventListener('ordersUpdated', loadStats);
-        // Cross-tab real-time (another browser tab changes localStorage)
-        window.addEventListener('storage', loadStats);
-        return () => {
-            window.removeEventListener('ordersUpdated', loadStats);
-            window.removeEventListener('storage', loadStats);
-        };
-    }, []);
+    }, [orders]);
 
     const fmt = (n) => n >= 1000000
         ? `${(n / 1000000).toFixed(1)}M`
@@ -233,7 +222,7 @@ const DashboardOverview = () => {
                             <h3 style={{ fontSize: '1.2rem' }}>Eng ko'p sotilganlar</h3>
                             <button onClick={() => navigate('/products')} style={{ color: 'var(--primary)', background: 'none', border: 'none', fontWeight: '700', cursor: 'pointer' }}>Barchasi</button>
                         </div>
-                        <TopProducts />
+                        <TopProducts orders={orders} />
                     </div>
                 </div>
 
@@ -242,7 +231,7 @@ const DashboardOverview = () => {
                     {/* Live Activity */}
                     <div className="glass-card" style={{ padding: '1.5rem', maxHeight: '400px', overflowY: 'auto' }}>
                         <h3 style={{ fontSize: '1.2rem', marginBottom: '1.5rem' }}>Jonli faoliyat</h3>
-                        <RecentActivity />
+                        <RecentActivity orders={orders} />
                     </div>
 
                     {/* Recent Orders Shortlist */}
@@ -251,7 +240,7 @@ const DashboardOverview = () => {
                             <h3 style={{ fontSize: '1.2rem' }}>Oxirgi buyurtmalar</h3>
                             <button onClick={() => navigate('/orders-board')} style={{ color: 'var(--primary)', background: 'none', border: 'none', fontWeight: '700', cursor: 'pointer' }}>Barchasi</button>
                         </div>
-                        <RecentOrders />
+                        <RecentOrders orders={orders} />
                     </div>
                 </div>
             </div>
@@ -267,7 +256,7 @@ const DashboardOverview = () => {
                     </div>
                     <button onClick={() => navigate('/inventory')} style={{ color: 'var(--primary)', background: 'none', border: 'none', fontWeight: '700', cursor: 'pointer', fontSize: '0.9rem' }}>Barchasi →</button>
                 </div>
-                <InventoryWidget />
+                <InventoryWidget items={inventory} />
             </div>
 
             <style>{`
@@ -284,11 +273,10 @@ const DashboardOverview = () => {
 };
 
 // ── Top Products component ──────────────────────────────────────────────────
-const TopProducts = () => {
+const TopProducts = ({ orders }) => {
     const [items, setItems] = useState([]);
 
-    const load = () => {
-        const orders = JSON.parse(localStorage.getItem('fastfood_orders') || '[]');
+    useEffect(() => {
         const map = {};
         orders.forEach(o => {
             if (Array.isArray(o.items)) {
@@ -302,17 +290,7 @@ const TopProducts = () => {
             .slice(0, 6)
             .map(([name, qty]) => ({ name, qty }));
         setItems(sorted);
-    };
-
-    useEffect(() => {
-        load();
-        window.addEventListener('ordersUpdated', load);
-        window.addEventListener('storage', load);
-        return () => {
-            window.removeEventListener('ordersUpdated', load);
-            window.removeEventListener('storage', load);
-        };
-    }, []);
+    }, [orders]);
 
     if (items.length === 0) return (
         <p style={{ color: 'var(--text-dim)', fontSize: '0.9rem', textAlign: 'center', padding: '1rem' }}>
@@ -350,7 +328,7 @@ const shortId = (id) => {
 
 // Helper: human-readable time ago
 const timeAgo = (timestamp) => {
-    const diff = Date.now() - new Date(timestamp).getTime();
+    const diff = Date.now() - new Date(timestamp || Date.now()).getTime();
     const mins = Math.floor(diff / 60000);
     if (mins < 1) return 'Hozir';
     if (mins < 60) return `${mins}m oldin`;
@@ -360,23 +338,8 @@ const timeAgo = (timestamp) => {
     return `${days}k oldin`;
 };
 
-const RecentActivity = () => {
-    const [orders, setOrders] = useState([]);
-
-    const load = () => {
-        const all = JSON.parse(localStorage.getItem('fastfood_orders') || '[]');
-        setOrders(all.slice(0, 8));
-    };
-
-    useEffect(() => {
-        load();
-        window.addEventListener('ordersUpdated', load);
-        window.addEventListener('storage', load);
-        return () => {
-            window.removeEventListener('ordersUpdated', load);
-            window.removeEventListener('storage', load);
-        };
-    }, []);
+const RecentActivity = ({ orders: allOrders }) => {
+    const orders = (allOrders || []).slice(0, 8);
 
     const statusInfo = {
         pending: { label: 'Yangi buyurtma', color: 'var(--primary)' },
@@ -401,7 +364,7 @@ const RecentActivity = () => {
                             <p style={{ fontSize: '0.75rem', color: info.color }}>{info.label}</p>
                         </div>
                         <span style={{ fontSize: '0.75rem', color: 'var(--text-dim)', fontWeight: '600', whiteSpace: 'nowrap' }}>
-                            {timeAgo(o.timestamp)}
+                            {timeAgo(o.created_at || o.timestamp || Date.now())}
                         </span>
                     </div>
                 );
@@ -411,23 +374,8 @@ const RecentActivity = () => {
 };
 
 // ── Recent Orders component ─────────────────────────────────────────────────
-const RecentOrders = () => {
-    const [orders, setOrders] = useState([]);
-
-    const load = () => {
-        const all = JSON.parse(localStorage.getItem('fastfood_orders') || '[]');
-        setOrders(all.slice(0, 5));
-    };
-
-    useEffect(() => {
-        load();
-        window.addEventListener('ordersUpdated', load);
-        window.addEventListener('storage', load);
-        return () => {
-            window.removeEventListener('ordersUpdated', load);
-            window.removeEventListener('storage', load);
-        };
-    }, []);
+const RecentOrders = ({ orders: allOrders }) => {
+    const orders = (allOrders || []).slice(0, 5);
 
     if (orders.length === 0) return (
         <p style={{ color: 'var(--text-dim)', fontSize: '0.9rem', textAlign: 'center' }}>Buyurtmalar yo'q</p>
@@ -453,7 +401,7 @@ const RecentOrders = () => {
                     <div>
                         <p style={{ fontWeight: '700', fontSize: '0.9rem' }}>Buyurtma {shortId(o.id)}</p>
                         <p style={{ fontSize: '0.75rem', color: statusColors[o.status] || 'var(--text-dim)', marginTop: '2px' }}>
-                            {statusLabels[o.status] || '—'} &bull; {timeAgo(o.timestamp)}
+                            {statusLabels[o.status] || '—'} &bull; {timeAgo(o.created_at || o.timestamp || Date.now())}
                         </p>
                     </div>
                     <span style={{ fontWeight: '800', color: 'var(--primary)', fontSize: '0.9rem', whiteSpace: 'nowrap' }}>
@@ -466,23 +414,7 @@ const RecentOrders = () => {
 };
 
 // ── Inventory Widget ────────────────────────────────────────────────────────
-const InventoryWidget = () => {
-    const [items, setItems] = useState([]);
-
-    const load = () => {
-        const saved = JSON.parse(localStorage.getItem('fastfood_inventory') || '[]');
-        setItems(saved);
-    };
-
-    useEffect(() => {
-        load();
-        window.addEventListener('inventoryUpdated', load);
-        window.addEventListener('storage', load);
-        return () => {
-            window.removeEventListener('inventoryUpdated', load);
-            window.removeEventListener('storage', load);
-        };
-    }, []);
+const InventoryWidget = ({ items }) => {
 
     if (items.length === 0) return (
         <div style={{ textAlign: 'center', padding: '2rem', color: 'var(--text-dim)' }}>
@@ -503,13 +435,15 @@ const InventoryWidget = () => {
         return '✅ Yetarli';
     };
 
-    const maxStock = Math.max(...items.map(i => Math.max(i.stock, i.min, 1)));
+    const maxStock = Math.max(...items.map(i => Math.max(i.quantity ?? i.stock ?? 1, i.min_qty ?? i.min ?? 1, 1)));
 
     return (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: '12px' }}>
             {items.map(item => {
                 const c = getColor(item);
-                const pct = Math.min(100, Math.round((item.stock / Math.max(item.min * 2, item.stock, 1)) * 100));
+                const stock = item.quantity ?? item.stock ?? 0;
+                const min = item.min_qty ?? item.min ?? 0;
+                const pct = Math.min(100, Math.round((stock / Math.max(min * 2, stock, 1)) * 100));
                 return (
                     <div key={item.id} style={{
                         padding: '14px 16px',
@@ -526,7 +460,7 @@ const InventoryWidget = () => {
                                 <div style={{ padding: '6px', background: `${c.bar}18`, borderRadius: '8px', color: c.bar }}>
                                     <Package size={15} />
                                 </div>
-                                <span style={{ fontWeight: '700', fontSize: '0.9rem' }}>{item.item}</span>
+                                <span style={{ fontWeight: '700', fontSize: '0.9rem' }}>{item.name || item.item}</span>
                             </div>
                             <span style={{ fontSize: '0.72rem', fontWeight: '700', color: c.text, background: `${c.bar}18`, padding: '3px 8px', borderRadius: '10px' }}>
                                 {getLabel(item)}
@@ -537,10 +471,10 @@ const InventoryWidget = () => {
                         <div>
                             <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '6px' }}>
                                 <span style={{ fontSize: '0.78rem', color: 'var(--text-dim)', fontWeight: '600' }}>
-                                    Joriy: <strong style={{ color: c.text }}>{item.stock} {item.unit}</strong>
+                                    Joriy: <strong style={{ color: c.text }}>{stock} {item.unit}</strong>
                                 </span>
                                 <span style={{ fontSize: '0.78rem', color: 'var(--text-dim)' }}>
-                                    Min: {item.min} {item.unit}
+                                    Min: {min} {item.unit}
                                 </span>
                             </div>
                             <div style={{ height: '6px', background: 'rgba(0,0,0,0.06)', borderRadius: '4px', overflow: 'hidden' }}>

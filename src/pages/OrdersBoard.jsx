@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
+import { useSupabaseData } from '../hooks/useSupabaseData';
 import {
     Clock,
     User,
@@ -23,7 +24,7 @@ const COLUMNS = [
 ];
 
 const OrderCard = React.forwardRef(({ order, onSelect }, ref) => {
-    const timeElapsed = Math.floor((Date.now() - new Date(order.timestamp).getTime()) / 1000 / 60);
+    const timeElapsed = Math.floor((Date.now() - new Date(order.created_at || order.timestamp || Date.now()).getTime()) / 1000 / 60);
     const isDelayed = timeElapsed > 15;
 
     return (
@@ -66,24 +67,59 @@ const OrderCard = React.forwardRef(({ order, onSelect }, ref) => {
 });
 
 const OrdersBoard = () => {
-    const [orders, setOrders] = useState([]);
+    const { data: orders, update: updateOrder } = useSupabaseData('orders');
+    const { data: products } = useSupabaseData('products');
+    const { data: inventory, update: updateInventory } = useSupabaseData('inventory');
     const [selectedOrder, setSelectedOrder] = useState(null);
 
-    useEffect(() => {
-        const loadOrders = () => {
-            const saved = JSON.parse(localStorage.getItem('fastfood_orders') || '[]');
-            setOrders(saved);
-        };
-        loadOrders();
-        const interval = setInterval(loadOrders, 5000);
-        return () => clearInterval(interval);
-    }, []);
-
     const moveOrder = (id, newStatus) => {
-        const updated = orders.map(o => o.id === id ? { ...o, status: newStatus } : o);
-        setOrders(updated);
-        localStorage.setItem('fastfood_orders', JSON.stringify(updated));
-        window.dispatchEvent(new Event('ordersUpdated'));
+        const order = orders.find(o => o.id === id);
+        
+        if (order && newStatus === 'preparing' && order.status === 'pending') {
+            const required = {};
+            const orderItems = order.items || [];
+            if (Array.isArray(orderItems)) {
+                for (const item of orderItems) {
+                    const product = products.find(p => p.name === item.name);
+                    if (product && product.ingredients) {
+                        for (const ing of product.ingredients) {
+                            if (!required[ing.inventoryId]) required[ing.inventoryId] = 0;
+                            required[ing.inventoryId] += Number(ing.quantity) * Number(item.quantity);
+                        }
+                    }
+                }
+                // First pass: Check if all ingredients are available
+                for (const invId of Object.keys(required)) {
+                    const invItem = inventory.find(i => i.id == invId);
+                    const currentQuantity = invItem ? (invItem.quantity ?? invItem.stock ?? 0) : 0;
+                    if (currentQuantity < required[invId]) {
+                        alert(`Xatolik: "${invItem ? (invItem.name || invItem.item) : 'Noma\'lum mahsulot'}" miqdori yetarli emas! Tanqislik: ${required[invId] - currentQuantity}`);
+                        return; // BLOCKS status change
+                    }
+                }
+
+                // Second pass: Deduct inventory
+                for (const invId of Object.keys(required)) {
+                    const invItem = inventory.find(i => i.id == invId);
+                    if (invItem) {
+                        const currentQuantity = invItem.quantity ?? invItem.stock ?? 0;
+                        const minQty = invItem.min_qty ?? invItem.min ?? 0;
+                        const newQuantity = currentQuantity - required[invId];
+                        
+                        const getStatus = (stock, min) => {
+                            if (stock === 0) return 'Out of Stock';
+                            if (stock <= min) return stock < min / 2 ? 'Critical' : 'Low Stock';
+                            return 'In Stock';
+                        };
+                        
+                        const newInvStatus = getStatus(newQuantity, minQty);
+                        updateInventory(invItem.id, { quantity: newQuantity, status: newInvStatus });
+                    }
+                }
+            }
+        }
+
+        updateOrder(id, { status: newStatus });
         if (selectedOrder && selectedOrder.id === id) {
             setSelectedOrder({ ...selectedOrder, status: newStatus });
         }

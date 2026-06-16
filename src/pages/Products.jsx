@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
+import { useSupabaseData } from '../hooks/useSupabaseData';
 import {
     Plus,
     Search,
@@ -29,24 +30,18 @@ const INITIAL_PRODUCTS = [];
 
 const Products = () => {
     const [activeTab, setActiveTab] = useState('all');
-    const [products, setProducts] = useState(() => {
-        const saved = localStorage.getItem('fastfood_products');
-        return saved ? JSON.parse(saved) : INITIAL_PRODUCTS;
-    });
+    const { data: products, add: addProduct, update: updateProduct, remove: removeProduct } = useSupabaseData('products');
+    const { data: inventoryItems } = useSupabaseData('inventory');
     const [searchQuery, setSearchQuery] = useState('');
     const [showModal, setShowModal] = useState(false);
     const [isEditing, setIsEditing] = useState(false);
-
-    useEffect(() => {
-        localStorage.setItem('fastfood_products', JSON.stringify(products));
-    }, [products]);
-
     const [formState, setFormState] = useState({
         id: null,
         name: '',
         price: '',
         category: 'hotdog',
-        img: 'https://images.unsplash.com/photo-1541232390620-adeaae62e9c7?w=400&q=80'
+        img: 'https://images.unsplash.com/photo-1541232390620-adeaae62e9c7?w=400&q=80',
+        ingredients: []
     });
 
     const handleImageUpload = (e) => {
@@ -67,7 +62,8 @@ const Products = () => {
             name: '',
             price: '',
             category: 'hotdog',
-            img: 'https://images.unsplash.com/photo-1541232390620-adeaae62e9c7?w=400&q=80'
+            img: 'https://images.unsplash.com/photo-1541232390620-adeaae62e9c7?w=400&q=80',
+            ingredients: []
         });
         setShowModal(true);
     };
@@ -79,7 +75,8 @@ const Products = () => {
             name: product.name,
             price: product.price,
             category: product.category,
-            img: product.img
+            img: product.img,
+            ingredients: product.ingredients || []
         });
         setShowModal(true);
     };
@@ -88,26 +85,27 @@ const Products = () => {
         if (!formState.name || !formState.price) return;
 
         if (isEditing) {
-            setProducts(prev => prev.map(p => p.id === formState.id ? { ...p, ...formState, price: Number(formState.price) } : p));
+            updateProduct(formState.id, { ...formState, price: Number(formState.price) });
         } else {
             const productToAdd = {
-                id: Date.now(),
                 ...formState,
+                id: Date.now(),
                 price: Number(formState.price),
                 status: true
             };
-            setProducts([...products, productToAdd]);
+            addProduct(productToAdd);
         }
         setShowModal(false);
     };
 
     const toggleStatus = (id) => {
-        setProducts(prev => prev.map(p => p.id === id ? { ...p, status: !p.status } : p));
+        const product = products.find(p => p.id === id);
+        if (product) updateProduct(id, { status: !product.status });
     };
 
     const deleteProduct = (id) => {
         if (window.confirm("Haqiqatdan ham ushbu mahsulotni o'chirmoqchimisiz?")) {
-            setProducts(prev => prev.filter(p => p.id !== id));
+            removeProduct(id);
         }
     };
 
@@ -254,6 +252,59 @@ const Products = () => {
                                         >
                                             {CATEGORIES.slice(1).map(cat => <option key={cat.id} value={cat.id}>{cat.label}</option>)}
                                         </select>
+                                    </div>
+
+                                    <div style={{ marginTop: '0.5rem', paddingTop: '1rem', borderTop: '1px solid var(--border)' }}>
+                                        <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: '700', marginBottom: '12px' }}>Kerakli masalliqlar (Retsepti)</label>
+                                        {formState.ingredients && formState.ingredients.map((ing, idx) => (
+                                            <div key={idx} style={{ display: 'flex', gap: '10px', marginBottom: '10px' }}>
+                                                <select
+                                                    value={ing.inventoryId}
+                                                    onChange={(e) => {
+                                                        const newIngs = [...formState.ingredients];
+                                                        newIngs[idx].inventoryId = e.target.value;
+                                                        setFormState({ ...formState, ingredients: newIngs });
+                                                    }}
+                                                    style={{ flex: 1, padding: '10px', borderRadius: '10px', border: '1px solid var(--border)', outline: 'none' }}
+                                                >
+                                                    <option value="">Masalliqni tanlang</option>
+                                                    {inventoryItems.map(inv => (
+                                                        <option key={inv.id} value={inv.id}>{inv.name || inv.item}</option>
+                                                    ))}
+                                                </select>
+                                                <input
+                                                    type="number"
+                                                    placeholder="Miqdor"
+                                                    value={ing.quantity}
+                                                    onChange={(e) => {
+                                                        const newIngs = [...formState.ingredients];
+                                                        newIngs[idx].quantity = e.target.value;
+                                                        setFormState({ ...formState, ingredients: newIngs });
+                                                    }}
+                                                    style={{ width: '80px', padding: '10px', borderRadius: '10px', border: '1px solid var(--border)', outline: 'none' }}
+                                                />
+                                                <button
+                                                    type="button"
+                                                    onClick={() => {
+                                                        const newIngs = formState.ingredients.filter((_, i) => i !== idx);
+                                                        setFormState({ ...formState, ingredients: newIngs });
+                                                    }}
+                                                    style={{ padding: '10px', background: 'var(--danger)', color: 'white', border: 'none', borderRadius: '10px', cursor: 'pointer' }}
+                                                >
+                                                    <Trash2 size={16} />
+                                                </button>
+                                            </div>
+                                        ))}
+                                        <button
+                                            type="button"
+                                            onClick={() => {
+                                                const current = formState.ingredients || [];
+                                                setFormState({ ...formState, ingredients: [...current, { inventoryId: '', quantity: 1 }] });
+                                            }}
+                                            style={{ padding: '8px 15px', background: 'var(--bg-body)', color: 'var(--text-main)', border: '1px solid var(--border)', borderRadius: '10px', cursor: 'pointer', fontSize: '0.85rem', display: 'flex', alignItems: 'center', gap: '5px' }}
+                                        >
+                                            <Plus size={16} /> Masalliq qo'shish
+                                        </button>
                                     </div>
                                     <button
                                         onClick={handleSave}

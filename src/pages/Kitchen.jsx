@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
+import { useSupabaseData } from '../hooks/useSupabaseData';
 import {
     Clock,
     CheckCircle2,
@@ -11,33 +12,65 @@ import {
 } from 'lucide-react';
 
 const Kitchen = () => {
-    const [orders, setOrders] = useState([]);
+    const { data: allOrders, update: updateOrder } = useSupabaseData('orders');
+    const { data: products } = useSupabaseData('products');
+    const { data: inventory, update: updateInventory } = useSupabaseData('inventory');
+    const orders = allOrders.filter(o => o.status !== 'completed');
     const [time, setTime] = useState(new Date());
 
-    // Load orders from localStorage and listen for updates
-    const loadOrders = () => {
-        const saved = JSON.parse(localStorage.getItem('fastfood_orders') || '[]');
-        // Only show active orders (not completed)
-        setOrders(saved.filter(o => o.status !== 'completed'));
-    };
-
     useEffect(() => {
-        loadOrders();
-        window.addEventListener('ordersUpdated', loadOrders);
-        window.addEventListener('storage', loadOrders);
         const tick = setInterval(() => setTime(new Date()), 1000);
-        return () => {
-            window.removeEventListener('ordersUpdated', loadOrders);
-            window.removeEventListener('storage', loadOrders);
-            clearInterval(tick);
-        };
+        return () => clearInterval(tick);
     }, []);
 
     const moveStatus = (id, nextStatus) => {
-        const all = JSON.parse(localStorage.getItem('fastfood_orders') || '[]');
-        const updated = all.map(o => o.id === id ? { ...o, status: nextStatus } : o);
-        localStorage.setItem('fastfood_orders', JSON.stringify(updated));
-        window.dispatchEvent(new Event('ordersUpdated'));
+        const order = orders.find(o => o.id === id);
+        
+        if (order && nextStatus === 'preparing' && order.status === 'pending') {
+            const required = {};
+            const orderItems = order.items || [];
+            if (Array.isArray(orderItems)) {
+                for (const item of orderItems) {
+                    const product = products.find(p => p.name === item.name);
+                    if (product && product.ingredients) {
+                        for (const ing of product.ingredients) {
+                            if (!required[ing.inventoryId]) required[ing.inventoryId] = 0;
+                            required[ing.inventoryId] += Number(ing.quantity) * Number(item.quantity);
+                        }
+                    }
+                }
+                // First pass: Check if all ingredients are available
+                for (const invId of Object.keys(required)) {
+                    const invItem = inventory.find(i => i.id == invId);
+                    const currentQuantity = invItem ? (invItem.quantity ?? invItem.stock ?? 0) : 0;
+                    if (currentQuantity < required[invId]) {
+                        alert(`Xatolik: "${invItem ? (invItem.name || invItem.item) : 'Noma\'lum mahsulot'}" miqdori yetarli emas! Tanqislik: ${required[invId] - currentQuantity}`);
+                        return; // BLOCKS status change
+                    }
+                }
+
+                // Second pass: Deduct inventory
+                for (const invId of Object.keys(required)) {
+                    const invItem = inventory.find(i => i.id == invId);
+                    if (invItem) {
+                        const currentQuantity = invItem.quantity ?? invItem.stock ?? 0;
+                        const minQty = invItem.min_qty ?? invItem.min ?? 0;
+                        const newQuantity = currentQuantity - required[invId];
+                        
+                        const getStatus = (stock, min) => {
+                            if (stock === 0) return 'Out of Stock';
+                            if (stock <= min) return stock < min / 2 ? 'Critical' : 'Low Stock';
+                            return 'In Stock';
+                        };
+                        
+                        const newStatus = getStatus(newQuantity, minQty);
+                        updateInventory(invItem.id, { quantity: newQuantity, status: newStatus });
+                    }
+                }
+            }
+        }
+
+        updateOrder(id, { status: nextStatus });
     };
 
     const columns = [
@@ -208,7 +241,7 @@ const Kitchen = () => {
                                             <p style={{ fontSize: '0.85rem' }}>Bo'sh</p>
                                         </div>
                                     ) : colOrders.map(order => {
-                                        const mins = Math.floor((Date.now() - new Date(order.timestamp).getTime()) / 60000);
+                                        const mins = Math.floor((Date.now() - new Date(order.created_at || order.timestamp || Date.now()).getTime()) / 60000);
                                         const isLate = mins > 15;
                                         return (
                                             <motion.div
@@ -245,7 +278,7 @@ const Kitchen = () => {
                                                         borderRadius: '8px'
                                                     }}>
                                                         <Clock size={12} />
-                                                        {elapsed(order.timestamp)}
+                                                        {elapsed(order.created_at || order.timestamp || Date.now())}
                                                     </div>
                                                 </div>
 

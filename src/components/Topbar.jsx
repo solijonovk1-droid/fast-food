@@ -1,8 +1,6 @@
 import React from 'react';
 import { NavLink } from 'react-router-dom';
 import {
-    Search,
-    Bell,
     LayoutDashboard,
     UtensilsCrossed,
     Clock,
@@ -16,8 +14,7 @@ const Topbar = () => {
     const navItems = [
         { icon: <LayoutDashboard size={18} />, label: 'Boshqaruv', path: '/' },
         { icon: <UtensilsCrossed size={18} />, label: 'Mahsulotlar', path: '/products' },
-        { icon: <Clock size={18} />, label: 'Navbat', path: '/queue-monitor' },
-        { icon: <ChefHat size={18} />, label: 'Tayyorlanmoqda', path: '/kitchen' },
+        { icon: <ChefHat size={18} />, label: 'Tayyorlanmoqda', path: '/orders-board' },
         { icon: <Warehouse size={18} />, label: 'Ombor', path: '/inventory' },
         { icon: <Settings size={18} />, label: 'Sozlamalar', path: '/settings' },
     ];
@@ -93,64 +90,7 @@ const Topbar = () => {
                 ))}
             </nav>
 
-            {/* Actions */}
-            <div style={{ display: 'flex', alignItems: 'center', gap: '20px' }}>
-                <div style={{ position: 'relative' }}>
-                    <div style={{
-                        background: 'rgba(0,0,0,0.03)',
-                        padding: '12px',
-                        borderRadius: '50%',
-                        cursor: 'pointer',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        transition: '0.3s'
-                    }} className="action-btn">
-                        <Bell size={20} color="var(--text-main)" />
-                    </div>
-                    <div style={{
-                        position: 'absolute',
-                        top: '10px',
-                        right: '10px',
-                        width: '8px',
-                        height: '8px',
-                        background: 'var(--danger)',
-                        borderRadius: '50%',
-                        border: '2px solid white'
-                    }}></div>
-                </div>
 
-                <div style={{ display: 'flex', alignItems: 'center', gap: '15px', paddingLeft: '10px' }}>
-                    <div style={{ position: 'relative' }}>
-                        <div style={{
-                            width: '48px',
-                            height: '48px',
-                            borderRadius: '50%',
-                            overflow: 'hidden',
-                            border: '2px solid var(--primary)',
-                            padding: '2px',
-                            background: 'white',
-                            cursor: 'pointer'
-                        }}>
-                            <img
-                                src="https://images.unsplash.com/photo-1599566150163-29194dcaad36?w=100&q=80"
-                                alt="User"
-                                style={{ width: '100%', height: '100%', objectFit: 'cover', borderRadius: '50%' }}
-                            />
-                        </div>
-                        <div style={{
-                            position: 'absolute',
-                            bottom: '2px',
-                            right: '2px',
-                            width: '12px',
-                            height: '12px',
-                            background: 'var(--success)',
-                            borderRadius: '50%',
-                            border: '2px solid white'
-                        }}></div>
-                    </div>
-                </div>
-            </div>
         </header>
     );
 };

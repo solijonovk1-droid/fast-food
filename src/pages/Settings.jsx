@@ -17,7 +17,11 @@ import {
     Lock,
     Eye,
     Languages,
-    DollarSign
+    DollarSign,
+    Zap,
+    Droplet,
+    Flame,
+    Home
 } from 'lucide-react';
 
 const Settings = () => {
@@ -40,6 +44,7 @@ const Settings = () => {
         { id: 'notifications', label: 'Bildirishnomalar', icon: Bell },
         { id: 'security', label: 'Xavfsizlik', icon: Shield },
         { id: 'payments', label: 'To\'lovlar', icon: CreditCard },
+        { id: 'utilities', label: 'Kommunal to\'lovlar', icon: Home },
     ];
 
     const toggleNotification = (key) => {
@@ -194,6 +199,46 @@ const Settings = () => {
                                 </div>
                             </div>
                             <Check size={20} color="var(--success)" />
+                        </div>
+                    </motion.div>
+                );
+            case 'utilities':
+                return (
+                    <motion.div initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} className="glass-card" style={{ padding: '2rem' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '2rem' }}>
+                            <div>
+                                <h3 style={{ fontSize: '1.2rem', marginBottom: '4px' }}>Kommunal to'lovlar</h3>
+                                <p style={{ fontSize: '0.85rem', color: 'var(--text-dim)' }}>Restoran xarajatlari va kommunal hisob raqamlari</p>
+                            </div>
+                            <button className="neon-btn" style={{ fontSize: '0.8rem', padding: '8px 15px' }}>+ Yangi hisob</button>
+                        </div>
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+                            {[
+                                { name: 'Elektr energiyasi', account: '123456789', balance: '125,000 so\'m', icon: Zap, color: '#f59e0b' },
+                                { name: 'Tabiiy Gaz', account: '987654321', balance: '45,000 so\'m', icon: Flame, color: '#ef4444' },
+                                { name: 'Sovuq suv', account: '112233445', balance: '12,000 so\'m', icon: Droplet, color: '#3b82f6' },
+                                { name: 'Internet (Uztelecom)', account: '998901234567', balance: 'Qarzdorlik yo\'q', icon: Globe, color: '#8b5cf6' }
+                            ].map((item, idx) => (
+                                <div key={idx} style={{ padding: '1.5rem', border: '1px solid var(--border)', borderRadius: '20px', background: 'var(--bg-body)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                                    <div style={{ display: 'flex', gap: '1.5rem', alignItems: 'center' }}>
+                                        <div style={{ background: `${item.color}15`, padding: '12px', borderRadius: '12px', color: item.color }}>
+                                            <item.icon size={24} />
+                                        </div>
+                                        <div>
+                                            <h4 style={{ fontWeight: '800', fontSize: '1.05rem', marginBottom: '4px' }}>{item.name}</h4>
+                                            <p style={{ fontSize: '0.8rem', color: 'var(--text-dim)' }}>Hisob raqam: {item.account}</p>
+                                        </div>
+                                    </div>
+                                    <div style={{ textAlign: 'right', display: 'flex', flexDirection: 'column', gap: '8px', alignItems: 'flex-end' }}>
+                                        <span style={{ fontWeight: '800', color: item.balance.includes('yo\'q') ? 'var(--success)' : 'var(--text-main)', fontSize: '1rem' }}>
+                                            {item.balance}
+                                        </span>
+                                        <button style={{ padding: '6px 14px', background: 'var(--primary)', color: 'var(--accent)', border: 'none', borderRadius: '8px', fontSize: '0.75rem', fontWeight: '700', cursor: 'pointer' }}>
+                                            To'lash
+                                        </button>
+                                    </div>
+                                </div>
+                            ))}
                         </div>
                     </motion.div>
                 );

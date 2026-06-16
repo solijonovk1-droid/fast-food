@@ -19,8 +19,7 @@ const Sidebar = () => {
     const menuItems = [
         { icon: <LayoutDashboard />, label: 'Boshqaruv paneli', path: '/' },
         { icon: <ShoppingBag />, label: 'Buyurtmalar', path: '/orders' },
-        { icon: <ChefHat />, label: 'Oshxona', path: '/kitchen' },
-        { icon: <Monitor />, label: 'Navbat', path: '/queue' },
+        { icon: <ChefHat />, label: 'Oshxona', path: '/orders-board' },
         { icon: <Smartphone />, label: 'QR Menyu', path: '/qr-menu' },
         { icon: <Truck />, label: 'Yetkazib berish', path: '/delivery' },
         { icon: <Package />, label: 'Inventar', path: '/inventory' },

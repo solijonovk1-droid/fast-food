@@ -1,22 +1,16 @@
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
+import { useSupabaseData } from '../hooks/useSupabaseData';
 import { ChefHat, Bell, CheckCircle2 } from 'lucide-react';
 
 const QueueMonitor = () => {
-    const [orders, setOrders] = useState([]);
+    const { data: orders } = useSupabaseData('orders');
     const [time, setTime] = useState(new Date());
 
     useEffect(() => {
-        const loadOrders = () => {
-            const saved = JSON.parse(localStorage.getItem('fastfood_orders') || '[]');
-            setOrders(saved);
-        };
-        loadOrders();
-        const interval = setInterval(loadOrders, 3000);
         const timer = setInterval(() => setTime(new Date()), 1000);
         
         return () => {
-            clearInterval(interval);
             clearInterval(timer);
         };
     }, []);
